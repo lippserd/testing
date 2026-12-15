@@ -81,5 +81,6 @@ test-bash:
 	@bats --tap --recursive $(if $(FILTER_VALUE),--filter $(call shell-quote,$(FILTER_VALUE))) \
 		$(if $(TESTS_VALUE),$(call shell-quote-words,$(TESTS_VALUE)),tests/)
 
+# Default goal.
 .DEFAULT_GOAL := help
 .PHONY: $(TARGETS)
