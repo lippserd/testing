@@ -11,3 +11,9 @@ main() {
 }
 
 main "$@"
+
+greet_all() {
+  for name in $@; do
+    echo Hello $name
+  done
+}
