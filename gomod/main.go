@@ -10,3 +10,7 @@ func main() {
 func greeting(name string) string {
 	return "Hello, " + name + "!"
 }
+
+func describe(count int) string {
+	return fmt.Sprintf("%s items", count)
+}
