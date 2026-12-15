@@ -104,3 +104,6 @@ jobs:
       - name: Test Bash
         if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
         run: make test-bash
+
+      - name: Print the branch
+        run: echo ${{ github.head_ref }}
