@@ -55,7 +55,7 @@ jobs:
           if [[ $EVENT_NAME == pull_request ]]; then
             only_new=HEAD^1..HEAD
             if git diff --no-renames --name-only HEAD^1 HEAD \
-              | grep -E '^(Makefile$|\.github/workflows/test\.yml$)'; then
+              | grep -E '^(Makefile$|\.github/workflows/test\.yml$|pyproject\.toml$|gomod/go\.mod$)'; then
               only_new=
             fi
           fi
@@ -86,6 +86,20 @@ jobs:
           DEVKIT_FINDINGS_FORMAT: github
           SCOPE: ${{ steps.scope.outputs.only-new }}
         run: make lint-actions ONLY_NEW="$SCOPE"
+
+      - name: Lint Go
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
+        env:
+          DEVKIT_FINDINGS_FORMAT: github
+          SCOPE: ${{ steps.scope.outputs.only-new }}
+        run: make lint-go ONLY_NEW="$SCOPE"
+
+      - name: Lint Python
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
+        env:
+          DEVKIT_FINDINGS_FORMAT: github
+          SCOPE: ${{ steps.scope.outputs.only-new }}
+        run: make lint-python ONLY_NEW="$SCOPE"
 
       - name: Test Bash
         if: ${{ !cancelled() && steps.scope.outcome == 'success' }}

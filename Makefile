@@ -1,4 +1,4 @@
-LINT_AREAS := lint-bash lint-markdown lint-links lint-actions
+LINT_AREAS := lint-bash lint-markdown lint-links lint-actions lint-go lint-python
 TEST_AREAS := test-bash
 TARGETS := help lint test $(LINT_AREAS) $(TEST_AREAS)
 
@@ -44,6 +44,9 @@ git-files = $(shell $(GIT) ls-files $(if $(ONLY_NEW_VALUE),--cached --others --e
 
 BASH_FILES = $(call git-files,'*.bash' '*.bats' '*.sh')
 MARKDOWN_FILES = $(call git-files,'*.md')
+PYTHON_FILES = $(call git-files,'*.py')
+GO_MODULE := gomod
+GO_MODULE_FILES = $(call git-files,$(GO_MODULE))
 WORKFLOW_FILES = $(call git-files,':(glob).github/workflows/*.yml' ':(glob).github/workflows/*.yaml')
 
 lint: ; @$(MAKE) --no-print-directory -k $(LINT_AREAS)
@@ -75,6 +78,26 @@ lint-actions:
 	@set -- $(call shell-quote-words,$(call lint-files,$(WORKFLOW_FILES),%.yml %.yaml)); \
 	$(skip-without-files); \
 	actionlint $(ONLY_NEW_OPTION) "$$@"
+
+lint-go:
+	$(header)
+	@set -- $(call shell-quote-words,$(call lint-files,$(GO_MODULE_FILES),$(GO_MODULE)/%)); \
+	$(skip-without-files); \
+	cd $(GO_MODULE) || exit; \
+	status=0; \
+	golint $(ONLY_NEW_OPTION) run ./... || status=1; \
+	golint $(ONLY_NEW_OPTION) fmt --diff ./... || status=1; \
+	exit $$status
+
+lint-python:
+	$(header)
+	@set -- $(call shell-quote-words,$(call lint-files,$(PYTHON_FILES),%.py)); \
+	$(skip-without-files); \
+	status=0; \
+	ruff $(ONLY_NEW_OPTION) check "$$@" || status=1; \
+	ruff $(ONLY_NEW_OPTION) format --check "$$@" || status=1; \
+	ty $(ONLY_NEW_OPTION) check "$$@" || status=1; \
+	exit $$status
 
 test-bash:
 	$(header)
