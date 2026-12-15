@@ -1,0 +1,92 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# An explicit bash shell also sets pipefail.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Lint and Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CONTAINERFILE_BUILD_CACHE: gha
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check out DevKit
+        uses: actions/checkout@v7
+        with:
+          repository: Icinga/icinga-devkit
+          ref: wip/make-ci
+          path: .devkit
+          ssh-key: ${{ secrets.DEVKIT_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Set up DevKit
+        uses: ./.devkit/.github/actions/setup
+
+      - name: Select lint scope
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          only_new=
+          if [[ $EVENT_NAME == pull_request ]]; then
+            only_new=HEAD^1..HEAD
+            if git diff --no-renames --name-only HEAD^1 HEAD \
+              | grep -E '^(Makefile$|\.github/workflows/test\.yml$)'; then
+              only_new=
+            fi
+          fi
+          printf 'only-new=%s\n' "$only_new" >>"$GITHUB_OUTPUT"
+          printf 'Lint scope: %s\n' "${only_new:-all files}"
+
+      - name: Lint Bash
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
+        env:
+          DEVKIT_FINDINGS_FORMAT: github
+          SCOPE: ${{ steps.scope.outputs.only-new }}
+        run: make lint-bash ONLY_NEW="$SCOPE"
+
+      - name: Lint Markdown
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
+        env:
+          DEVKIT_FINDINGS_FORMAT: github
+          SCOPE: ${{ steps.scope.outputs.only-new }}
+        run: make lint-markdown ONLY_NEW="$SCOPE"
+
+      - name: Lint Links
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
+        run: make lint-links
+
+      - name: Lint Actions
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
+        env:
+          DEVKIT_FINDINGS_FORMAT: github
+          SCOPE: ${{ steps.scope.outputs.only-new }}
+        run: make lint-actions ONLY_NEW="$SCOPE"
+
+      - name: Test Bash
+        if: ${{ !cancelled() && steps.scope.outcome == 'success' }}
+        run: make test-bash
